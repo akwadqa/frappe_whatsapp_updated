@@ -10,8 +10,6 @@ from frappe.integrations.utils import make_post_request
 from frappe.desk.form.utils import get_pdf_link
 from frappe.utils import add_to_date, nowdate, datetime
 
-from frappe_whatsapp.utils import get_whatsapp_account
-
 
 class WhatsAppNotification(Document):
     """Notification."""
@@ -84,7 +82,7 @@ class WhatsAppNotification(Document):
                 }
             }
             self.content_type = template.get("header_type", "text").lower()
-            self.notify(data, template_account=template.get("whatsapp_account"))
+            self.notify(data)
 
 
     def send_template_message(self, doc: Document, phone_no=None, default_template=None, ignore_condition=False):
@@ -100,7 +98,10 @@ class WhatsAppNotification(Document):
             ):
                 return
 
-        template = default_template or frappe.get_doc("WhatsApp Templates", self.template)
+        template = default_template or frappe.db.get_value(
+            "WhatsApp Templates", self.template,
+            fieldname='*'
+        )
 
         if template:
             if self.field_name:
@@ -211,35 +212,14 @@ class WhatsAppNotification(Document):
                 })
             self.content_type = template.header_type.lower()
 
-            if template.buttons:
-                button_fields = self.button_fields.split(",") if self.button_fields else []
-                for idx, btn in enumerate(template.buttons):
-                    if btn.button_type == "Visit Website" and btn.url_type == "Dynamic":
-                        if button_fields:
-                            data['template']['components'].append({
-                                "type": "button",
-                                "sub_type": "url",
-                                "index": str(idx),
-                                "parameters": [
-                                    {"type": "text", "text": doc.get(button_fields.pop(0))}
-                                ]
-                            })
+            self.notify(data, doc_data)
 
-
-            self.notify(data, doc_data, template_account=template.whatsapp_account)
-
-    def notify(self, data, doc_data=None, template_account=None):
+    def notify(self, data, doc_data=None):
         """Notify."""
-        # Use template's whatsapp account if available, otherwise use default outgoing account
-        if template_account:
-            whatsapp_account = frappe.get_doc("WhatsApp Account", template_account)
-        else:
-            whatsapp_account = get_whatsapp_account(account_type='outgoing')
-
-        if not whatsapp_account:
-            frappe.throw(_("Please set a default outgoing WhatsApp Account"))
-
-        token = whatsapp_account.get_password("token")
+        settings = frappe.get_doc(
+            "WhatsApp Settings", "WhatsApp Settings",
+        )
+        token = settings.get_password("token")
 
         headers = {
             "authorization": f"Bearer {token}",
@@ -248,17 +228,12 @@ class WhatsAppNotification(Document):
         try:
             success = False
             response = make_post_request(
-                f"{whatsapp_account.url}/{whatsapp_account.version}/{whatsapp_account.phone_id}/messages",
+                f"{settings.url}/{settings.version}/{settings.phone_id}/messages",
                 headers=headers, data=json.dumps(data)
             )
 
             if not self.get("content_type"):
                 self.content_type = 'text'
-
-            parameters = None
-            if data["template"]["components"]:
-                parameters = [param["text"] for param in data["template"]["components"][0]["parameters"]]
-                parameters = frappe.json.dumps(parameters, default=str)
 
             new_doc = {
                 "doctype": "WhatsApp Message",
@@ -268,10 +243,6 @@ class WhatsAppNotification(Document):
                 "message_type": "Template",
                 "message_id": response['messages'][0]['id'],
                 "content_type": self.content_type,
-                "use_template": 1,
-                "template": self.template,
-                "template_parameters": parameters,
-                "whatsapp_account": whatsapp_account.name,
             }
 
             if doc_data:
@@ -300,9 +271,8 @@ class WhatsAppNotification(Document):
         except Exception as e:
             error_message = str(e)
             if frappe.flags.integration_request:
-                response = frappe.flags.integration_request.json().get('error', {})
-                if response:
-                    error_message = response.get('Error', response.get("message"))
+                response = frappe.flags.integration_request.json()['error']
+                error_message = response.get('Error', response.get("message"))
 
             frappe.msgprint(
                 f"Failed to trigger whatsapp message: {error_message}",
@@ -384,4 +354,3 @@ def trigger_notifications(method="daily"):
         for d in doc_list:
             alert = frappe.get_doc("WhatsApp Notification", d.name)
             alert.get_documents_for_today()
-           
