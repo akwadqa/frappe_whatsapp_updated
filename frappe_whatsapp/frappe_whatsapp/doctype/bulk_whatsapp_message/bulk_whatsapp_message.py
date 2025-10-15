@@ -93,8 +93,6 @@ class BulkWhatsAppMessage(Document):
         # wa_message.message = message_content
         wa_message.flags.custom_ref_doc = json.loads(recipient.get("recipient_data", "{}"))
         wa_message.bulk_message_reference = self.name
-        if self.whatsapp_account:
-            wa_message.whatsapp_account = self.whatsapp_account
         
         # If template is being used
         if self.use_template:
@@ -102,13 +100,8 @@ class BulkWhatsAppMessage(Document):
             wa_message.message_type = 'Template'
             wa_message.use_template = self.use_template
             # Handle template variables if needed
-
-            if recipient.get("recipient_data") and self.variable_type=='Unique':
-                wa_message.body_param = recipient.get("recipient_data")
-            elif self.template_variables and self.variable_type=='Common':
-                wa_message.body_param = self.template_variables
-            if self.attach:
-                wa_message.attach = self.attach
+            if self.template_variables:
+                wa_message.template_variables = self.template_variables
         
         # Set status to queued
         wa_message.status = "Queued"
