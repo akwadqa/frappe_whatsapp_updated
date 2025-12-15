@@ -40,7 +40,7 @@ def post():
     frappe.get_doc({
         "doctype": "WhatsApp Notification Log",
         "template": "Webhook",
-        "meta_data": json.dumps(data)
+        "meta_data": frappe.as_json(data)
     }).insert(ignore_permissions=True)
 
     messages = []
@@ -168,7 +168,7 @@ def post():
 							"whatsapp_account": whatsapp_account.name
 						}
 					)
-			elif message_type in ["image", "audio", "video", "document"]:
+			elif message_type in ["image", "sticker", "audio", "video", "document"]:
 				token = whatsapp_account.get_password("token")
                 url = f"{whatsapp_account.url}/{whatsapp_account.version}/"
 
