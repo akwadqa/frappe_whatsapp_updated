@@ -60,119 +60,121 @@ def post():
         None,
     )
 
-	whatsapp_account = get_whatsapp_account(phone_id) if phone_id else None
-	if not whatsapp_account:
-		return
-
+    whatsapp_account = get_whatsapp_account(phone_id) if phone_id else None
+    if not whatsapp_account:
+        return
     if messages:
         for message in messages:
+            if frappe.db.exists("WhatsApp Message", {"message_id": message['id']}):
+                return
             message_type = message['type']
             is_reply = True if message.get('context') and 'forwarded' not in message.get('context') else False
-			reply_to_message_id = message['context']['id'] if is_reply else None
-			if message_type == 'text':
-				frappe.get_doc({
-					"doctype": "WhatsApp Message",
-					"type": "Incoming",
-					"from": message['from'],
-					"message": message['text']['body'],
-					"message_id": message['id'],
-					"reply_to_message_id": reply_to_message_id,
-					"is_reply": is_reply,
-					"content_type":message_type,
-					"profile_name":sender_profile_name,
-					"whatsapp_account":whatsapp_account.name
-				}).insert(ignore_permissions=True)
-			elif message_type == 'reaction':
-				frappe.get_doc({
-					"doctype": "WhatsApp Message",
-					"type": "Incoming",
-					"from": message['from'],
-					"message": message['reaction']['emoji'],
-					"reply_to_message_id": message['reaction']['message_id'],
-					"message_id": message['id'],
-					"content_type": "reaction",
-					"profile_name":sender_profile_name,
-					"whatsapp_account":whatsapp_account.name
+            reply_to_message_id = message['context']['id'] if is_reply else None
+            if message_type == 'text':
+                frappe.get_doc({
+                    "doctype": "WhatsApp Message",
+                    "type": "Incoming",
+                    "from": message['from'],
+                    "message": message['text']['body'],
+                    "message_id": message['id'],
+                    "reply_to_message_id": reply_to_message_id,
+                    "is_reply": is_reply,
+                    "content_type": message_type,
+                    "profile_name": sender_profile_name,
+                    "whatsapp_account": whatsapp_account.name
+                }).insert(ignore_permissions=True)
+            elif message_type == 'reaction':
+                frappe.get_doc({
+                    "doctype": "WhatsApp Message",
+                    "type": "Incoming",
+                    "from": message['from'],
+                    "message": message['reaction']['emoji'],
+                    "reply_to_message_id": message['reaction']['message_id'],
+                    "message_id": message['id'],
+                    "content_type": "reaction",
+                    "profile_name": sender_profile_name,
+                    "whatsapp_account": whatsapp_account.name
                 }).insert(ignore_permissions=True)
             elif message_type == 'interactive':
                 interactive_data = message['interactive']
-				interactive_type = interactive_data.get('type')
+                interactive_type = interactive_data.get('type')
 
-				# Handle button reply
-				if interactive_type == 'button_reply':
-					frappe.get_doc({
-						"doctype": "WhatsApp Message",
-						"type": "Incoming",
-						"from": message['from'],
-						"message": interactive_data['button_reply']['id'],
-						"message_id": message['id'],
-						"reply_to_message_id": reply_to_message_id,
-						"is_reply": is_reply,
-						"content_type": "button",
-						"profile_name": sender_profile_name,
-						"whatsapp_account": whatsapp_account.name
-					}).insert(ignore_permissions=True)
-				# Handle list reply
-				elif interactive_type == 'list_reply':
-					frappe.get_doc({
-						"doctype": "WhatsApp Message",
-						"type": "Incoming",
-						"from": message['from'],
-						"message": interactive_data['list_reply']['id'],
-						"message_id": message['id'],
-						"reply_to_message_id": reply_to_message_id,
-						"is_reply": is_reply,
-						"content_type": "button",
-						"profile_name": sender_profile_name,
-						"whatsapp_account": whatsapp_account.name
-					}).insert(ignore_permissions=True)
-				# Handle WhatsApp Flows (nfm_reply)
-				elif interactive_type == 'nfm_reply':
-					nfm_reply = interactive_data['nfm_reply']
-					response_json_str = nfm_reply.get('response_json', '{}')
+                # Handle button reply
+                if interactive_type == 'button_reply':
+                    frappe.get_doc({
+                        "doctype": "WhatsApp Message",
+                        "type": "Incoming",
+                        "from": message['from'],
+                        "message": interactive_data['button_reply']['id'],
+                        "message_id": message['id'],
+                        "reply_to_message_id": reply_to_message_id,
+                        "is_reply": is_reply,
+                        "content_type": "button",
+                        "profile_name": sender_profile_name,
+                        "whatsapp_account": whatsapp_account.name
+                    }).insert(ignore_permissions=True)
+                # Handle list reply
+                elif interactive_type == 'list_reply':
+                    frappe.get_doc({
+                        "doctype": "WhatsApp Message",
+                        "type": "Incoming",
+                        "from": message['from'],
+                        "message": interactive_data['list_reply']['id'],
+                        "message_id": message['id'],
+                        "reply_to_message_id": reply_to_message_id,
+                        "is_reply": is_reply,
+                        "content_type": "button",
+                        "profile_name": sender_profile_name,
+                        "whatsapp_account": whatsapp_account.name
+                    }).insert(ignore_permissions=True)
+                # Handle WhatsApp Flows (nfm_reply)
+                elif interactive_type == 'nfm_reply':
+                    nfm_reply = interactive_data['nfm_reply']
+                    response_json_str = nfm_reply.get('response_json', '{}')
 
-					# Parse the response JSON
-					try:
-						flow_response = json.loads(response_json_str)
-					except json.JSONDecodeError:
-						flow_response = {}
+                    # Parse the response JSON
+                    try:
+                        flow_response = json.loads(response_json_str)
+                    except json.JSONDecodeError:
+                        flow_response = {}
 
-					# Create a summary message from the flow response
-					summary_parts = []
-					for key, value in flow_response.items():
-						if value:
-							summary_parts.append(f"{key}: {value}")
-					summary_message = ", ".join(summary_parts) if summary_parts else "Flow completed"
+                    # Create a summary message from the flow response
+                    summary_parts = []
+                    for key, value in flow_response.items():
+                        if value:
+                            summary_parts.append(f"{key}: {value}")
+                    summary_message = ", ".join(summary_parts) if summary_parts else "Flow completed"
 
-					msg_doc = frappe.get_doc({
-						"doctype": "WhatsApp Message",
-						"type": "Incoming",
-						"from": message['from'],
-						"message": summary_message,
-						"message_id": message['id'],
-						"reply_to_message_id": reply_to_message_id,
-						"is_reply": is_reply,
-						"content_type": "flow",
-						"flow_response": json.dumps(flow_response),
-						"profile_name": sender_profile_name,
-						"whatsapp_account": whatsapp_account.name
-					}).insert(ignore_permissions=True)
+                    msg_doc = frappe.get_doc({
+                        "doctype": "WhatsApp Message",
+                        "type": "Incoming",
+                        "from": message['from'],
+                        "message": summary_message,
+                        "message_id": message['id'],
+                        "reply_to_message_id": reply_to_message_id,
+                        "is_reply": is_reply,
+                        "content_type": "flow",
+                        "flow_response": json.dumps(flow_response),
+                        "profile_name": sender_profile_name,
+                        "whatsapp_account": whatsapp_account.name
+                    }).insert(ignore_permissions=True)
 
-					# Publish realtime event for flow response
-					frappe.publish_realtime(
-						"whatsapp_flow_response",
-						{
-							"phone": message['from'],
-							"message_id": message['id'],
-							"flow_response": flow_response,
-							"whatsapp_account": whatsapp_account.name
-						}
-					)
-			elif message_type in ["image", "sticker", "audio", "video", "document"]:
-				token = whatsapp_account.get_password("token")
+                    # Publish realtime event for flow response
+                    frappe.publish_realtime(
+                        "whatsapp_flow_response",
+                        {
+                            "phone": message['from'],
+                            "message_id": message['id'],
+                            "flow_response": flow_response,
+                            "whatsapp_account": whatsapp_account.name
+                        }
+                    )
+            elif message_type in ["image", "sticker", "audio", "video", "document"]:
+                token = whatsapp_account.get_password("token")
                 url = f"{whatsapp_account.url}/{whatsapp_account.version}/"
 
                 media_id = message[message_type]["id"]
+                file_name = message[message_type]["filename"]
                 headers = {
                     'Authorization': 'Bearer ' + token
 
@@ -183,13 +185,19 @@ def post():
                     media_data = response.json()
                     media_url = media_data.get("url")
                     mime_type = media_data.get("mime_type")
-                    file_extension = mime_type.split('/')[1]
 
                     media_response = requests.get(media_url, headers=headers)
                     if media_response.status_code == 200:
-
                         file_data = media_response.content
-                        file_name = f"{frappe.generate_hash(length=10)}.{file_extension}"
+
+                        file = frappe.get_doc(
+                            {
+                                "doctype": "File",
+                                "file_name": file_name,
+                                "content": file_data
+
+                            }
+                        ).insert(ignore_permissions=True)
 
                         message_doc = frappe.get_doc({
                             "doctype": "WhatsApp Message",
@@ -200,24 +208,11 @@ def post():
                             "is_reply": is_reply,
                             "message": message[message_type].get("caption", ""),
                             "content_type" : message_type,
-                            "profile_name":sender_profile_name,
-							"whatsapp_account":whatsapp_account.name
+                            "profile_name": sender_profile_name,
+                            "whatsapp_account": whatsapp_account.name,
+                            "attach": file.file_url
                         }).insert(ignore_permissions=True)
 
-                        file = frappe.get_doc(
-                            {
-                                "doctype": "File",
-                                "file_name": file_name,
-                                "attached_to_doctype": "WhatsApp Message",
-                                "attached_to_name": message_doc.name,
-                                "content": file_data,
-                                "attached_to_field": "attach"
-                            }
-                        ).save(ignore_permissions=True)
-
-
-                        message_doc.attach = file.file_url
-                        message_doc.save()
             elif message_type == "button":
                 frappe.get_doc({
                     "doctype": "WhatsApp Message",
