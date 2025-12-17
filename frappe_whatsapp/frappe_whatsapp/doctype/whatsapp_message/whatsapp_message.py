@@ -5,6 +5,7 @@ import frappe
 from frappe import _, throw
 from frappe.model.document import Document
 from frappe.integrations.utils import make_post_request
+import os
 
 from frappe_whatsapp.utils import get_whatsapp_account, format_number
 
@@ -53,9 +54,10 @@ class WhatsAppMessage(Document):
     """Send whats app messages."""
     def before_insert(self):
         """Send message."""
-        self.set_whatsapp_account()
         if self.type == "Outgoing" and self.message_type != "Template":
             if self.attach and not self.attach.startswith("http"):
+                file_name, ext = os.path.splitext(self.attach)
+                file_name = file_name.split("/")[2]
                 link = frappe.utils.get_url() + "/" + self.attach
             else:
                 link = self.attach
@@ -63,7 +65,7 @@ class WhatsAppMessage(Document):
             data = {
                 "messaging_product": "whatsapp",
                 "to": format_number(self.to),
-                "type": self.content_type,
+                "type": "document" if ext and ext == ".webm" else self.content_type,
             }
             if self.is_reply and self.reply_to_message_id:
                 data["context"] = {"message_id": self.reply_to_message_id}
@@ -72,6 +74,10 @@ class WhatsAppMessage(Document):
                     "link": link,
                     "caption": self.message,
                 }
+                if self.content_type == "document":
+                    data["document"]["filename"] = file_name
+
+
             elif self.content_type == "reaction":
                 data["reaction"] = {
                     "message_id": self.reply_to_message_id,
@@ -81,7 +87,10 @@ class WhatsAppMessage(Document):
                 data["text"] = {"preview_url": True, "body": self.message}
 
             elif self.content_type == "audio":
-                data["audio"] = {"link": link}
+                if ext and ext == ".webm":
+                    data["document"] = {"link": link}
+                else:
+                    data["audio"] = {"link": link}
 
             elif self.content_type == "interactive":
                 # Interactive message (buttons or list)
