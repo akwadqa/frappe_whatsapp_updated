@@ -6,35 +6,100 @@
  "editable_grid": 1,
  "engine": "InnoDB",
  "field_order": [
-  "default_incoming_account",
-  "column_break_xsuw",
-  "default_outgoing_account"
+  "enabled",
+  "token",
+  "url",
+  "version",
+  "phone_id",
+  "business_id",
+  "app_id",
+  "webhook_verify_token",
+  "replies_section",
+  "confirm_reply_ar",
+  "decline_reply_ar",
+  "column_break_slqw",
+  "confirm_reply_en",
+  "decline_reply_en"
  ],
  "fields": [
   {
-   "fieldname": "default_incoming_account",
-   "fieldtype": "Link",
-   "label": "Default Incoming Account",
-   "options": "WhatsApp Account"
+   "fieldname": "token",
+   "fieldtype": "Password",
+   "label": "Token",
+   "length": 250
   },
   {
-   "fieldname": "default_outgoing_account",
-   "fieldtype": "Link",
-   "label": "Default Outgoing Account",
-   "options": "WhatsApp Account"
+   "fieldname": "url",
+   "fieldtype": "Data",
+   "label": "URL"
   },
   {
-   "fieldname": "column_break_skjo",
+   "fieldname": "version",
+   "fieldtype": "Data",
+   "label": "Version"
+  },
+  {
+   "fieldname": "phone_id",
+   "fieldtype": "Data",
+   "label": "Phone ID"
+  },
+  {
+   "fieldname": "business_id",
+   "fieldtype": "Data",
+   "label": "Business ID"
+  },
+  {
+   "fieldname": "webhook_verify_token",
+   "fieldtype": "Data",
+   "label": "Webhook Verify Token"
+  },
+  {
+   "default": "0",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled"
+  },
+  {
+   "fieldname": "app_id",
+   "fieldtype": "Data",
+   "label": "App ID"
+  },
+  {
+   "fieldname": "replies_section",
+   "fieldtype": "Section Break",
+   "label": "Replies"
+  },
+  {
+   "fieldname": "confirm_reply_ar",
+   "fieldtype": "Small Text",
+   "label": "Confirm Reply AR"
+  },
+  {
+   "fieldname": "decline_reply_ar",
+   "fieldtype": "Small Text",
+   "label": "Decline Reply AR"
+  },
+  {
+   "fieldname": "column_break_slqw",
    "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "confirm_reply_en",
+   "fieldtype": "Small Text",
+   "label": "Confirm Reply EN"
+  },
+  {
+   "fieldname": "decline_reply_en",
+   "fieldtype": "Small Text",
+   "label": "Decline Reply EN"
   }
  ],
- "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2025-12-01 13:22:14.262545",
+ "modified": "2025-12-30 09:13:39.131317",
  "modified_by": "Administrator",
- "module": "Frappe Whatsapp",
+ "module": "Frappe WhatsApp",
  "name": "WhatsApp Settings",
  "owner": "Administrator",
  "permissions": [
